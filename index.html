@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Dual Intelligence — Claude × ChatGPT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --claude: #D4A853;
+    --gpt:    #10A37F;
+    --hand:   #9b6dff;
+    --bg:     #080808;
+    --bg2:    #0f0f0f;
+    --bg3:    #161616;
+    --bg4:    #1e1e1e;
+    --border: #222;
+    --text:   #e8e8e8;
+    --muted:  #555;
+    --dim:    #333;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%; background: var(--bg); color: var(--text);
+    font-family: 'Syne', sans-serif; overflow: hidden;
+  }
+
+  /* ── Layout ──────────────────────────────── */
+  #app { display: flex; flex-direction: column; height: 100vh; }
+
+  /* ── Setup screen ────────────────────────── */
+  #setup {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100vh; padding: 32px; text-align: center;
+    background: radial-gradient(ellipse 60% 50% at 50% 0%, #D4A85318 0%, transparent 70%);
+  }
+  #setup h1 {
+    font-size: clamp(28px, 6vw, 52px); font-weight: 800; letter-spacing: -1.5px; line-height: 1.1; margin-bottom: 8px;
+  }
+  #setup h1 .c { color: var(--claude); }
+  #setup h1 .g { color: var(--gpt); }
+  #setup p { color: var(--muted); font-size: 14px; margin-bottom: 40px; font-family: 'JetBrains Mono', monospace; }
+
+  .key-block {
+    width: 100%; max-width: 440px; margin-bottom: 16px;
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px;
+  }
+  .key-block label {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 10px;
+  }
+  .key-block label .dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  }
+  .key-block input {
+    width: 100%; padding: 12px 14px; background: var(--bg3);
+    border: 1px solid var(--border); border-radius: 9px;
+    color: var(--text); font-size: 13px; font-family: 'JetBrains Mono', monospace;
+    transition: border-color 0.2s;
+  }
+  .key-block input:focus { outline: none; border-color: var(--muted); }
+  .key-block .hint { font-size: 11px; color: var(--dim); margin-top: 8px; font-family: 'JetBrains Mono', monospace; }
+
+  #start-btn {
+    margin-top: 8px; padding: 15px 48px; border-radius: 12px; border: none;
+    background: var(--claude); color: #000; font-size: 14px; font-weight: 700;
+    font-family: 'Syne', sans-serif; letter-spacing: 1px; cursor: pointer;
+    transition: all 0.2s; width: 100%; max-width: 440px;
+  }
+  #start-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 24px #D4A85344; }
+  #start-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  .setup-note {
+    margin-top: 20px; font-size: 11px; color: var(--dim);
+    font-family: 'JetBrains Mono', monospace; line-height: 1.8;
+  }
+  .setup-note a { color: var(--muted); text-decoration: underline; }
+
+  /* ── Main chat screen ────────────────────── */
+  #chat { display: none; flex-direction: column; height: 100vh; }
+  #chat.visible { display: flex; }
+
+  /* Header */
+  #header {
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+    background: var(--bg2); display: flex; align-items: center;
+    justify-content: space-between; flex-shrink: 0; gap: 12px;
+  }
+  #header .logo { font-size: 16px; font-weight: 800; letter-spacing: -0.5px; white-space: nowrap; }
+  #header .logo .c { color: var(--claude); }
+  #header .logo .g { color: var(--gpt); }
+  #header .logo .x { color: var(--dim); margin: 0 6px; }
+  #settings-btn {
+    padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg3); color: var(--muted); font-size: 11px;
+    font-family: 'JetBrains Mono', monospace; cursor: pointer; white-space: nowrap;
+    transition: all 0.2s;
+  }
+  #settings-btn:hover { border-color: var(--muted); color: var(--text); }
+
+  /* Mode tabs */
+  #modes {
+    display: flex; gap: 6px; padding: 10px 20px;
+    border-bottom: 1px solid var(--border); overflow-x: auto;
+    flex-shrink: 0; scrollbar-width: none;
+  }
+  #modes::-webkit-scrollbar { display: none; }
+  .mode-btn {
+    padding: 6px 13px; border-radius: 20px; border: 1px solid var(--border);
+    background: var(--bg3); color: var(--muted); font-size: 11px;
+    font-family: 'JetBrains Mono', monospace; cursor: pointer;
+    white-space: nowrap; transition: all 0.15s; flex-shrink: 0;
+  }
+  .mode-btn:hover { border-color: var(--muted); color: var(--text); }
+  .mode-btn.active-std  { border-color: var(--claude); background: #D4A85314; color: var(--claude); }
+  .mode-btn.active-hand { border-color: var(--hand);   background: #9b6dff14; color: var(--hand); }
+  .new-tag {
+    margin-left: 5px; font-size: 8px; background: var(--hand); color: #000;
+    padding: 1px 4px; border-radius: 3px; font-weight: 700; vertical-align: middle;
+  }
+
+  /* Messages */
+  #messages {
+    flex: 1; overflow-y: auto; padding: 20px;
+    display: flex; flex-direction: column; gap: 0;
+    scrollbar-width: thin; scrollbar-color: var(--dim) transparent;
+  }
+
+  #empty {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; flex: 1; text-align: center; padding: 40px;
+    color: var(--muted); pointer-events: none;
+  }
+  #empty .emoji { font-size: 40px; margin-bottom: 14px; }
+  #empty .title { font-size: 11px; letter-spacing: 3px; color: var(--dim); margin-bottom: 6px; }
+  #empty .desc  { font-size: 13px; color: var(--muted); max-width: 260px; line-height: 1.6; }
+  #how-to {
+    margin-top: 16px; padding: 14px 16px; border: 1px solid #9b6dff22;
+    border-radius: 10px; background: #9b6dff08; font-size: 11px;
+    font-family: 'JetBrains Mono', monospace; color: #9b6dff88;
+    max-width: 300px; line-height: 2; text-align: left; display: none;
+  }
+
+  /* Message bubbles */
+  .msg-wrap { display: flex; flex-direction: column; margin-bottom: 16px; animation: fadeUp 0.25s ease; }
+  .msg-wrap.user  { align-items: flex-end; }
+  .msg-wrap.ai    { align-items: flex-start; }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+  .msg-label {
+    font-size: 9px; letter-spacing: 2.5px; text-transform: uppercase;
+    font-family: 'JetBrains Mono', monospace; margin-bottom: 5px;
+  }
+  .msg-tag { color: var(--dim); margin-left: 7px; font-size: 9px; }
+
+  .bubble {
+    max-width: 82%; padding: 12px 16px; font-size: 13px;
+    line-height: 1.75; white-space: pre-wrap; word-break: break-word;
+    font-family: 'Syne', sans-serif;
+  }
+  .bubble.user {
+    border-radius: 18px 18px 4px 18px;
+    background: var(--bg4); border: 1px solid var(--dim);
+  }
+  .bubble.claude {
+    border-radius: 4px 18px 18px 18px;
+    background: rgba(255,255,255,0.03); border: 1px solid #D4A85322;
+    box-shadow: 0 0 20px #D4A85308;
+  }
+  .bubble.gpt {
+    border-radius: 4px 18px 18px 18px;
+    background: rgba(255,255,255,0.03); border: 1px solid #10A37F22;
+    box-shadow: 0 0 20px #10A37F08;
+  }
+
+  /* Divider */
+  .divider {
+    display: flex; align-items: center; gap: 10px;
+    margin: 8px 0 16px; animation: fadeUp 0.2s ease;
+  }
+  .divider-line { flex: 1; height: 1px; background: var(--border); }
+  .divider-pill {
+    padding: 3px 10px; border-radius: 20px; border: 1px solid var(--border);
+    background: var(--bg3); color: var(--dim); font-size: 9px;
+    font-family: 'JetBrains Mono', monospace; white-space: nowrap;
+  }
+
+  /* Typing indicator */
+  .typing-wrap { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 10px; animation: fadeUp 0.2s ease; }
+  .dots { display: flex; gap: 4px; padding: 8px 0; }
+  .dot-anim {
+    width: 6px; height: 6px; border-radius: 50%;
+    animation: bop 1.2s ease-in-out infinite;
+  }
+  @keyframes bop { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-6px)} }
+
+  /* Handoff panel */
+  #handoff-panel {
+    margin: 4px 0 16px; padding: 16px; border-radius: 12px;
+    animation: fadeUp 0.3s ease; display: none;
+  }
+  #handoff-panel.show { display: block; }
+  .handoff-title { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; font-family: 'JetBrains Mono', monospace; margin-bottom: 8px; }
+  .handoff-desc { font-size: 12px; color: #666; margin-bottom: 12px; line-height: 1.6; }
+  .handoff-hint { font-size: 11px; color: var(--dim); margin-top: 4px; font-family: 'JetBrains Mono', monospace; }
+  .handoff-row { display: flex; gap: 8px; align-items: flex-end; margin-top: 12px; }
+  #handoff-input {
+    flex: 1; padding: 10px 12px; background: #0a0a0a;
+    border-radius: 9px; color: var(--text); font-size: 13px;
+    line-height: 1.5; resize: none; min-height: 56px; max-height: 120px;
+    font-family: 'Syne', sans-serif;
+  }
+  #handoff-input:focus { outline: none; }
+  #handoff-send {
+    padding: 10px 16px; border-radius: 9px; border: none;
+    color: #000; font-weight: 700; font-size: 12px;
+    font-family: 'Syne', sans-serif; cursor: pointer;
+    flex-shrink: 0; transition: opacity 0.15s;
+  }
+  #handoff-send:hover { opacity: 0.85; }
+
+  /* Error */
+  #error-bar {
+    margin: 0 0 10px; padding: 10px 14px; background: #1a0808;
+    border: 1px solid #5a1a1a; border-radius: 8px; color: #ff6b6b;
+    font-size: 11px; font-family: 'JetBrains Mono', monospace;
+    display: none; align-items: center; justify-content: space-between; gap: 10px;
+    animation: fadeUp 0.2s ease;
+  }
+  #error-bar.show { display: flex; }
+  #error-close { background: none; border: none; color: #ff6b6b; cursor: pointer; font-size: 14px; flex-shrink: 0; }
+
+  /* Input area */
+  #input-area {
+    padding: 12px 20px 18px; border-top: 1px solid var(--border);
+    background: var(--bg2); flex-shrink: 0;
+  }
+  #input-wrap {
+    display: flex; gap: 10px; align-items: flex-end;
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 14px; padding: 10px 12px;
+    transition: border-color 0.2s;
+  }
+  #input-wrap:focus-within { border-color: var(--dim); }
+  #main-input {
+    flex: 1; background: none; border: none; color: var(--text);
+    font-size: 13px; line-height: 1.65; resize: none; max-height: 140px;
+    overflow-y: auto; font-family: 'Syne', sans-serif;
+  }
+  #send-btn {
+    width: 34px; height: 34px; border-radius: 9px; border: none;
+    font-size: 16px; flex-shrink: 0; display: flex; align-items: center;
+    justify-content: center; cursor: pointer; transition: all 0.15s; color: #000;
+  }
+  #send-btn:disabled { cursor: not-allowed; }
+  #send-btn:not(:disabled):hover { transform: translateY(-1px); }
+
+  #footer-hint {
+    text-align: center; margin-top: 8px; font-size: 10px;
+    color: var(--dim); font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- ══ SETUP SCREEN ═══════════════════════════════════════════ -->
+<div id="setup">
+  <h1><span class="c">Claude</span> <span style="color:#333">×</span> <span class="g">ChatGPT</span></h1>
+  <p>dual intelligence workspace</p>
+
+  <div class="key-block">
+    <label><span class="dot" style="background:#D4A853"></span>Anthropic API Key</label>
+    <input type="password" id="claude-key" placeholder="sk-ant-..." autocomplete="off"/>
+    <div class="hint">→ console.anthropic.com</div>
+  </div>
+
+  <div class="key-block">
+    <label><span class="dot" style="background:#10A37F"></span>OpenAI API Key</label>
+    <input type="password" id="openai-key" placeholder="sk-..." autocomplete="off"/>
+    <div class="hint">→ platform.openai.com/api-keys</div>
+  </div>
+
+  <button id="start-btn" onclick="startApp()" disabled>Enter Workspace</button>
+
+  <div class="setup-note">
+    Keys stay in your browser only — never sent anywhere except the AI APIs directly.<br/>
+    No server. No account. Just open this file and go.
+  </div>
+</div>
+
+<!-- ══ CHAT SCREEN ════════════════════════════════════════════ -->
+<div id="chat">
+  <div id="header">
+    <div class="logo">
+      <span class="c">Claude</span><span class="x">×</span><span class="g">ChatGPT</span>
+    </div>
+    <button id="settings-btn" onclick="goBack()">⚙ Keys</button>
+  </div>
+
+  <div id="modes"></div>
+
+  <div id="messages">
+    <div id="empty">
+      <div class="emoji" id="empty-emoji">🤝</div>
+      <div class="title">MULTI-AI WORKSPACE</div>
+      <div class="desc" id="empty-desc">Both AIs answer simultaneously</div>
+      <div id="how-to">
+        1. Ask — AI #1 responds<br>
+        2. You direct AI #2 with a task<br>
+        3. AI #2 executes with full context
+      </div>
+    </div>
+
+    <!-- Typing indicators (always in DOM, toggled) -->
+    <div id="typing-claude" class="typing-wrap" style="display:none">
+      <div class="msg-label" style="color:#D4A853">CLAUDE</div>
+      <div class="dots">
+        <div class="dot-anim" style="background:#D4A853"></div>
+        <div class="dot-anim" style="background:#D4A853;animation-delay:0.2s"></div>
+        <div class="dot-anim" style="background:#D4A853;animation-delay:0.4s"></div>
+      </div>
+    </div>
+    <div id="typing-gpt" class="typing-wrap" style="display:none">
+      <div class="msg-label" style="color:#10A37F">CHATGPT</div>
+      <div class="dots">
+        <div class="dot-anim" style="background:#10A37F"></div>
+        <div class="dot-anim" style="background:#10A37F;animation-delay:0.2s"></div>
+        <div class="dot-anim" style="background:#10A37F;animation-delay:0.4s"></div>
+      </div>
+    </div>
+
+    <!-- Handoff panel -->
+    <div id="handoff-panel">
+      <div class="handoff-title" id="ho-title">🎯 Direct AI</div>
+      <div class="handoff-desc" id="ho-desc">Tell it what to do.</div>
+      <div class="handoff-hint">e.g. "Summarize in bullets" · "Write an email" · "Find the flaws"</div>
+      <div class="handoff-row">
+        <textarea id="handoff-input" placeholder="Tell it what to do..." rows="2"></textarea>
+        <button id="handoff-send" onclick="submitHandoff()">SEND →</button>
+      </div>
+    </div>
+
+    <!-- Error -->
+    <div id="error-bar">
+      <span id="error-text">Error</span>
+      <button id="error-close" onclick="hideError()">✕</button>
+    </div>
+
+    <div id="scroll-anchor"></div>
+  </div>
+
+  <div id="input-area" style="display:block">
+    <div id="input-wrap">
+      <textarea id="main-input" rows="1" placeholder="Ask both AIs anything..."></textarea>
+      <button id="send-btn" onclick="handleSend()">↑</button>
+    </div>
+    <div id="footer-hint"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ── State ─────────────────────────────────────────────────────
+let CLAUDE_KEY = '';
+let OPENAI_KEY = '';
+let currentMode = 'parallel';
+let messages = [];
+let handoffState = null;
+let isLoading = false;
+
+const MODES = [
+  { id:'parallel',            label:'⚡ Parallel',            desc:'Both answer simultaneously',                  handoff:false },
+  { id:'gpt_to_claude',       label:'GPT → Claude',           desc:'GPT drafts, Claude refines',                  handoff:false },
+  { id:'claude_to_gpt',       label:'Claude → GPT',           desc:'Claude drafts, GPT refines',                  handoff:false },
+  { id:'debate',              label:'⚔️ Debate',              desc:'They argue both sides',                       handoff:false },
+  { id:'claude_then_you_gpt', label:'🧠 Claude⇢You⇢GPT',     desc:'Claude answers, you direct GPT to act on it', handoff:true  },
+  { id:'gpt_then_you_claude', label:'🧠 GPT⇢You⇢Claude',     desc:'GPT answers, you direct Claude to act on it', handoff:true  },
+];
+
+// ── Setup screen ──────────────────────────────────────────────
+const ck = document.getElementById('claude-key');
+const ok = document.getElementById('openai-key');
+const sb = document.getElementById('start-btn');
+
+function checkKeys() {
+  sb.disabled = !(ck.value.trim().startsWith('sk-') && ok.value.trim().startsWith('sk-'));
+}
+ck.addEventListener('input', checkKeys);
+ok.addEventListener('input', checkKeys);
+ck.addEventListener('keydown', e => { if (e.key === 'Enter') ok.focus(); });
+ok.addEventListener('keydown', e => { if (e.key === 'Enter' && !sb.disabled) startApp(); });
+
+function startApp() {
+  CLAUDE_KEY = ck.value.trim();
+  OPENAI_KEY = ok.value.trim();
+  document.getElementById('setup').style.display = 'none';
+  document.getElementById('chat').classList.add('visible');
+  initModes();
+  updateUI();
+}
+
+function goBack() {
+  document.getElementById('setup').style.display = 'flex';
+  document.getElementById('chat').classList.remove('visible');
+}
+
+// ── Mode buttons ──────────────────────────────────────────────
+function initModes() {
+  const container = document.getElementById('modes');
+  container.innerHTML = '';
+  MODES.forEach(m => {
+    const btn = document.createElement('button');
+    btn.className = 'mode-btn' + (m.id === currentMode ? (m.handoff ? ' active-hand' : ' active-std') : '');
+    btn.dataset.id = m.id;
+    btn.innerHTML = m.label + (m.handoff ? '<span class="new-tag">NEW</span>' : '');
+    btn.title = m.desc;
+    btn.onclick = () => selectMode(m.id);
+    container.appendChild(btn);
+  });
+}
+
+function selectMode(id) {
+  currentMode = id;
+  handoffState = null;
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    const m = MODES.find(x => x.id === b.dataset.id);
+    b.className = 'mode-btn' + (b.dataset.id === id ? (m.handoff ? ' active-hand' : ' active-std') : '');
+  });
+  hideError();
+  renderHandoff();
+  updateEmpty();
+  updateFooter();
+  updateSendBtn();
+  document.getElementById('input-area').style.display = 'block';
+}
+
+// ── API calls ─────────────────────────────────────────────────
+async function callClaude(msgs, system) {
+  const body = { model: 'claude-3-5-sonnet-20241022', max_tokens: 1024, messages: msgs };
+  if (system) body.system = system;
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': CLAUDE_KEY,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify(body),
+  });
+  const d = await r.json();
+  if (d.error) throw new Error('Claude: ' + d.error.message);
+  return d.content[0].text;
+}
+
+async function callGPT(msgs, system) {
+  const r = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + OPENAI_KEY },
+    body: JSON.stringify({
+      model: 'gpt-4o',
+      messages: [{ role: 'system', content: system || 'You are a helpful assistant.' }, ...msgs],
+    }),
+  });
+  const d = await r.json();
+  if (d.error) throw new Error('ChatGPT: ' + d.error.message);
+  return d.choices[0].message.content;
+}
+
+// ── History builders ──────────────────────────────────────────
+function cHist() {
+  return messages.filter(m => !m.divider && (m.role === 'user' || m.ai === 'claude'))
+                 .map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content }));
+}
+function gHist() {
+  return messages.filter(m => !m.divider && (m.role === 'user' || m.ai === 'gpt'))
+                 .map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content }));
+}
+
+// ── Send ──────────────────────────────────────────────────────
+async function handleSend() {
+  const input = document.getElementById('main-input');
+  const q = input.value.trim();
+  if (!q || isLoading) return;
+
+  hideError();
+  input.value = '';
+  input.style.height = 'auto';
+  pushMsg({ role: 'user', content: q });
+
+  try {
+    if (currentMode === 'parallel') {
+      setLoading(true, true);
+      const [cr, gr] = await Promise.allSettled([callClaude(cHist()), callGPT(gHist())]);
+      setLoading(false, false);
+      if (cr.status === 'fulfilled') pushMsg({ ai: 'claude', content: cr.value });
+      else showError(cr.reason.message);
+      if (gr.status === 'fulfilled') pushMsg({ ai: 'gpt', content: gr.value });
+      else showError(gr.reason.message);
+
+    } else if (currentMode === 'gpt_to_claude') {
+      setLoading(false, true);
+      const g = await callGPT(gHist());
+      pushMsg({ ai: 'gpt', content: g });
+      setLoading(true, false);
+      const c = await callClaude([...cHist(), { role: 'user', content: `User asked: "${q}"\nChatGPT replied:\n${g}\n\nRefine and improve this.` }], 'Refine the ChatGPT answer.');
+      pushMsg({ ai: 'claude', content: c, tag: 'refined' });
+
+    } else if (currentMode === 'claude_to_gpt') {
+      setLoading(true, false);
+      const c = await callClaude(cHist());
+      pushMsg({ ai: 'claude', content: c });
+      setLoading(false, true);
+      const g = await callGPT([...gHist(), { role: 'user', content: `User asked: "${q}"\nClaude replied:\n${c}\n\nRefine and improve this.` }], 'Refine the Claude answer.');
+      pushMsg({ ai: 'gpt', content: g, tag: 'refined' });
+
+    } else if (currentMode === 'debate') {
+      setLoading(true, true);
+      const [cr, gr] = await Promise.allSettled([
+        callClaude(cHist(), 'Argue FOR the user\'s topic with conviction.'),
+        callGPT(gHist(), 'Argue AGAINST the user\'s topic with conviction.'),
+      ]);
+      setLoading(false, false);
+      if (cr.status === 'fulfilled') pushMsg({ ai: 'claude', content: cr.value });
+      else showError(cr.reason.message);
+      if (gr.status === 'fulfilled') pushMsg({ ai: 'gpt', content: gr.value });
+      else showError(gr.reason.message);
+
+    } else if (currentMode === 'claude_then_you_gpt') {
+      setLoading(true, false);
+      const c = await callClaude(cHist());
+      pushMsg({ ai: 'claude', content: c });
+      handoffState = { waitingFor: 'gpt', context: c, question: q };
+      renderHandoff();
+
+    } else if (currentMode === 'gpt_then_you_claude') {
+      setLoading(false, true);
+      const g = await callGPT(gHist());
+      pushMsg({ ai: 'gpt', content: g });
+      handoffState = { waitingFor: 'claude', context: g, question: q };
+      renderHandoff();
+    }
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setLoading(false, false);
+  }
+}
+
+// ── Handoff ───────────────────────────────────────────────────
+async function submitHandoff() {
+  const task = document.getElementById('handoff-input').value.trim();
+  if (!task || !handoffState || isLoading) return;
+
+  const { waitingFor, context, question } = handoffState;
+  handoffState = null;
+  document.getElementById('handoff-input').value = '';
+  renderHandoff();
+  document.getElementById('input-area').style.display = 'block';
+  hideError();
+
+  pushMsg({ divider: true, content: `You → ${waitingFor === 'gpt' ? 'ChatGPT' : 'Claude'}: "${task}"` });
+  const combined = `User asked: "${question}"\n\nFirst AI responded:\n"""\n${context}\n"""\n\nNow do this with that information: ${task}`;
+
+  try {
+    if (waitingFor === 'gpt') {
+      setLoading(false, true);
+      const g = await callGPT([{ role: 'user', content: combined }], 'Use the provided context to complete the user\'s task.');
+      pushMsg({ ai: 'gpt', content: g, tag: 'acting' });
+    } else {
+      setLoading(true, false);
+      const c = await callClaude([{ role: 'user', content: combined }], 'Use the provided context to complete the user\'s task.');
+      pushMsg({ ai: 'claude', content: c, tag: 'acting' });
+    }
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setLoading(false, false);
+  }
+}
+
+document.getElementById('handoff-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submitHandoff(); }
+});
+
+// ── Render helpers ────────────────────────────────────────────
+function pushMsg(msg) {
+  messages.push(msg);
+  renderMsg(msg);
+  updateEmpty();
+  scroll();
+}
+
+function renderMsg(msg) {
+  const tc = document.getElementById('typing-claude');
+
+  if (msg.divider) {
+    const d = document.createElement('div');
+    d.className = 'divider';
+    d.innerHTML = `<div class="divider-line"></div><div class="divider-pill">${esc(msg.content)}</div><div class="divider-line"></div>`;
+    document.getElementById('messages').insertBefore(d, tc);
+    return;
+  }
+
+  const isUser = msg.role === 'user';
+  const wrap = document.createElement('div');
+  wrap.className = 'msg-wrap ' + (isUser ? 'user' : 'ai');
+
+  if (!isUser) {
+    const label = document.createElement('div');
+    label.className = 'msg-label';
+    label.style.color = msg.ai === 'claude' ? '#D4A853' : '#10A37F';
+    const tagHTML = msg.tag === 'refined' ? '<span class="msg-tag">↳ refined</span>'
+                  : msg.tag === 'acting'  ? '<span class="msg-tag">↳ acting on context</span>' : '';
+    label.innerHTML = (msg.ai === 'claude' ? 'CLAUDE' : 'CHATGPT') + tagHTML;
+    wrap.appendChild(label);
+  }
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble ' + (isUser ? 'user' : msg.ai);
+  bubble.textContent = msg.content;
+  wrap.appendChild(bubble);
+
+  document.getElementById('messages').insertBefore(wrap, tc);
+}
+
+function renderHandoff() {
+  const panel = document.getElementById('handoff-panel');
+  const inputArea = document.getElementById('input-area');
+
+  if (!handoffState) {
+    panel.classList.remove('show');
+    inputArea.style.display = 'block';
+    return;
+  }
+
+  const ai = handoffState.waitingFor;
+  const aiName = ai === 'gpt' ? 'ChatGPT' : 'Claude';
+  const firstAi = ai === 'gpt' ? 'Claude' : 'ChatGPT';
+  const color = ai === 'gpt' ? '#10A37F' : '#D4A853';
+
+  panel.style.border = `1px solid ${color}44`;
+  panel.style.background = color + '0d';
+  document.getElementById('ho-title').style.color = color;
+  document.getElementById('ho-title').textContent = `🎯 Direct ${aiName}`;
+  document.getElementById('ho-desc').innerHTML = `${aiName} has read ${firstAi}'s response above. Tell it what to <em>do</em> with that information.`;
+  document.getElementById('handoff-input').placeholder = `Tell ${aiName} what to do with ${firstAi}'s answer...`;
+  document.getElementById('handoff-send').style.background = color;
+  document.getElementById('handoff-input').style.border = `1px solid ${color}33`;
+
+  panel.classList.add('show');
+  inputArea.style.display = 'none';
+  setTimeout(() => document.getElementById('handoff-input').focus(), 80);
+  scroll();
+}
+
+function setLoading(claude, gpt) {
+  isLoading = claude || gpt;
+  document.getElementById('typing-claude').style.display = claude ? 'flex' : 'none';
+  document.getElementById('typing-gpt').style.display = gpt ? 'flex' : 'none';
+  document.getElementById('main-input').disabled = isLoading;
+  updateSendBtn();
+  if (claude || gpt) scroll();
+}
+
+function updateEmpty() {
+  const hasContent = messages.length > 0 || handoffState;
+  document.getElementById('empty').style.display = hasContent ? 'none' : 'flex';
+}
+
+function updateEmpty() {
+  document.getElementById('empty').style.display = messages.length > 0 ? 'none' : 'flex';
+  const m = MODES.find(x => x.id === currentMode);
+  document.getElementById('empty-emoji').textContent = m.handoff ? '🎯' : '🤝';
+  document.getElementById('empty-desc').textContent = m.desc;
+  document.getElementById('how-to').style.display = m.handoff ? 'block' : 'none';
+}
+
+function updateFooter() {
+  const m = MODES.find(x => x.id === currentMode);
+  document.getElementById('footer-hint').innerHTML =
+    `<span style="color:#D4A85366">Claude</span> + <span style="color:#10A37F66">GPT-4o</span> · ${m.desc}`;
+}
+
+function updateSendBtn() {
+  const btn = document.getElementById('send-btn');
+  const hasText = document.getElementById('main-input').value.trim().length > 0;
+  const m = MODES.find(x => x.id === currentMode);
+  if (isLoading || !hasText) {
+    btn.style.background = '#1e1e1e';
+    btn.style.color = '#444';
+    btn.textContent = isLoading ? '…' : '↑';
+    btn.disabled = true;
+  } else {
+    btn.style.background = m.handoff ? '#9b6dff' : '#D4A853';
+    btn.style.color = '#000';
+    btn.textContent = '↑';
+    btn.disabled = false;
+  }
+}
+
+function updateUI() {
+  updateEmpty();
+  updateFooter();
+  updateSendBtn();
+}
+
+function showError(msg) {
+  document.getElementById('error-text').textContent = '⚠ ' + msg;
+  document.getElementById('error-bar').classList.add('show');
+  scroll();
+}
+function hideError() {
+  document.getElementById('error-bar').classList.remove('show');
+}
+
+function scroll() {
+  document.getElementById('scroll-anchor').scrollIntoView({ behavior: 'smooth' });
+}
+
+function esc(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Main input auto-resize + enter ────────────────────────────
+document.getElementById('main-input').addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 140) + 'px';
+  updateSendBtn();
+});
+document.getElementById('main-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+});
+</script>
+</body>
+</html>
